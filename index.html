@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7b435f">
+<meta name="description" content="Osobisty tracker książek Remigiusza Mroza">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>MRÓZOWNIK</title>
+<style>
+:root{color-scheme:light;--bg:#fbf7f9;--card:#fff;--ink:#30232b;--muted:#806d78;--accent:#814761;--line:#eadde4;--soft:#f4eaf0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:linear-gradient(135deg,#75405a,#a36c85);color:white;padding:calc(18px + env(safe-area-inset-top)) 18px 20px}
+h1{margin:0;font-size:27px;letter-spacing:.04em}header p{margin:4px 0 0;opacity:.9;font-size:13px}
+main{max-width:760px;margin:auto;padding:14px 14px calc(28px + env(safe-area-inset-bottom));display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 2px 9px #43223808}
+.stats{display:flex;justify-content:space-between;align-items:center;gap:12px}.big{font-size:26px;font-weight:750}.muted{color:var(--muted);font-size:12px}
+.track{height:9px;background:var(--soft);border-radius:30px;overflow:hidden;margin:9px 0 5px}.track span{display:block;height:100%;background:var(--accent);width:0}
+input,select,button{font:inherit;border-radius:10px;border:1px solid var(--line);padding:10px;background:white;color:var(--ink)}
+input[type=search]{width:100%}button{cursor:pointer}button.primary{background:var(--accent);color:white;border-color:var(--accent);font-weight:650}
+.toolbar{display:grid;grid-template-columns:1fr 145px;gap:8px}
+h2{font-size:16px;margin:0 0 10px}.series{padding:0;overflow:hidden}.series summary{padding:14px;cursor:pointer;font-weight:700;list-style:none;display:flex;justify-content:space-between;gap:10px}.series summary::-webkit-details-marker{display:none}.series summary:after{content:"＋";color:var(--muted)}.series[open] summary:after{content:"−"}.series .inside{padding:0 14px 8px}
+.book{display:grid;grid-template-columns:22px 1fr;gap:9px;padding:10px 0;border-top:1px solid var(--line);align-items:start}.book input[type=checkbox]{width:19px;height:19px;margin:2px 0 0;accent-color:var(--accent)}.book-title{font-size:14px;font-weight:600}.book-title.done{text-decoration:line-through;color:var(--muted)}.book-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}.book-meta input{font-size:12px;padding:5px;width:145px}
+.addgrid{display:grid;gap:8px}.actions{display:flex;flex-wrap:wrap;gap:8px}.actions button{font-size:13px}.note{font-size:12px;color:var(--muted);line-height:1.45}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:8px}
+@media(min-width:600px){.addgrid{grid-template-columns:1fr 1fr auto}.addgrid button{align-self:stretch}}
+</style>
+</head>
+<body>
+<header><h1>📚 MRÓZOWNIK</h1><p>Twoja osobista biblioteczka Remigiusza Mroza</p></header>
+<main>
+<section class="card">
+ <div class="stats"><div><div class="big" id="readTotal">0</div><div class="muted">przeczytanych książek</div></div><div style="text-align:right"><div class="big" id="percent">0%</div><div class="muted">całej listy</div></div></div>
+ <div class="track"><span id="bar"></span></div><div class="muted" id="counts">0 z 0 książek</div>
+</section>
+<div class="toolbar"><input id="search" type="search" placeholder="🔎 Szukaj tytułu lub serii"><select id="filter"><option value="all">Wszystkie</option><option value="unread">Do przeczytania</option><option value="read">Przeczytane</option></select></div>
+<section class="card">
+ <h2>➕ Dodaj własną książkę</h2>
+ <div class="addgrid"><input id="newTitle" placeholder="Tytuł książki"><input id="newSeries" placeholder="Seria / kategoria"><button class="primary" id="add">Dodaj</button></div>
+ <div class="note" id="addMsg" aria-live="polite" style="margin-top:7px"></div>
+</section>
+<section id="seriesList" style="display:grid;gap:10px"></section>
+<section class="card">
+ <h2>📦 Kopia zapasowa</h2><p class="note">Twoje postępy są zapisywane w pamięci tej przeglądarki. Eksportuj kopię JSON, jeśli zmieniasz telefon lub przeglądarkę.</p>
+ <div class="actions"><button id="json">Pobierz kopię JSON</button><button id="csv">Eksportuj CSV</button><button id="reset">Wyczyść zaznaczenia</button></div>
+ <p class="note" style="margin-top:10px">Przywróć kopię JSON:</p><input id="restore" type="file" accept=".json,application/json">
+ <p class="note" id="status" aria-live="polite"></p>
+</section>
+<footer>MRÓZOWNIK • Dane pozostają na Twoim urządzeniu</footer>
+</main>
+<script>
+const STORAGE='mrozownik-pwa-v1';
+const seed=[
+["Joanna Chyłka",["Kasacja","Zaginięcie","Rewizja","Immunitet","Inwigilacja","Oskarżenie","Testament","Kontratyp","Umorzenie","Wyrok","Ekstradycja","Precedens","Afekt","Egzekucja","Skazanie","Werdykt","Zarzut","Obrona","Substytucja","Bezprawie","Wydanie specjalne"]],
+["Wiktor Forst",["Ekspozycja","Przewieszenie","Trawers","Deniwelacja","Zerwa","Halny","Przepaść","Widmo Brockenu","Berdo","Kasprowy","Urwisko"]],
+["Seweryn Zaorski",["Listy zza grobu","Głosy z zaświatów","Szepty spoza nicości","Obrazy z przeszłości","Światła w popiołach","Cienie pośród mroku"]],
+["Gerard Edling",["Behawiorysta","Iluzjonista","Ekstremista","Kabalista","Labirynt"]],
+["Langer",["Langer","Paderborn","Ozyrys","Arachnia"]],
+["W kręgach władzy",["Wotum nieufności","Większość bezwzględna","Władza absolutna"]],
+["Parabellum",["Prędkość ucieczki","Horyzont zdarzeń","Głębia osobliwości","Wydanie specjalne"]],
+["Wyspy Owcze",["Połów","Enklawa","Prom"]],
+["Ina Kobryn",["Wybaczam ci","Nie ufaj mu"]],
+["Damian Werner",["Nieodnaleziona","Nieodgadniona"]],
+["Science fiction",["Chór zapomnianych głosów","Echo z otchłani"]],
+["Aspen i Joyce",["Inne tonacje ciszy","Kadry niedogaszonych wspomnień"]],
+["Raport",["Piekło jest puste"]],
+["Samodzielne / inne",["Wieża milczenia","Turkusowe szale","Świt, który nie nadejdzie","W cieniu prawa","Czarna Madonna","Hashtag","O pisaniu na chłodno","Lot 202","Osiedle RZNiW","Projekt Riese","Operacja Mir","Z pierwszej piłki","Bezkarny","Węzeł czasu"]]
+];
+const id=()=>Math.random().toString(36).slice(2,11);
+let books=[];try{const x=JSON.parse(localStorage.getItem(STORAGE));if(Array.isArray(x))books=x}catch(e){}
+if(!books.length)books=seed.flatMap(([series,titles])=>titles.map(title=>({id:id(),title,series,read:false,date:''})));
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function save(){try{localStorage.setItem(STORAGE,JSON.stringify(books));$('#status').textContent='Zapisano na tym urządzeniu.'}catch(e){$('#status').textContent='Brak miejsca na zapis. Pobierz kopię JSON.'}}
+function render(){
+ const read=books.filter(b=>b.read).length,total=books.length,pct=total?Math.round(read/total*100):0;
+ $('#readTotal').textContent=read;$('#percent').textContent=pct+'%';$('#bar').style.width=pct+'%';$('#counts').textContent=`${read} z ${total} książek`;
+ const q=$('#search').value.toLocaleLowerCase('pl'),f=$('#filter').value;
+ const groups=[...new Set(books.map(b=>b.series))];
+ $('#seriesList').innerHTML=groups.map(series=>{
+  const list=books.filter(b=>b.series===series&&(!q||(b.title+' '+b.series).toLocaleLowerCase('pl').includes(q))&&(f==='all'||(f==='read'?b.read:!b.read)));
+  if(!list.length)return '';
+  const n=books.filter(b=>b.series===series&&b.read).length,all=books.filter(b=>b.series===series).length;
+  return `<details class="card series" open><summary>${esc(series)} <span class="muted">${n}/${all}</span></summary><div class="inside">${list.map(b=>`<div class="book"><input type="checkbox" data-check="${b.id}" ${b.read?'checked':''} aria-label="Przeczytana"><div><div class="book-title ${b.read?'done':''}">${esc(b.title)}</div><div class="book-meta"><span class="muted">${b.read?'Przeczytana':'Do przeczytania'}</span><input type="date" data-date="${b.id}" value="${esc(b.date||'')}" aria-label="Data przeczytania"><button data-delete="${b.id}" aria-label="Usuń książkę" title="Usuń">✕</button></div></div></div>`).join('')}</div></details>`;
+ }).join('')||'<div class="card muted">Nie znaleziono książek.</div>';
+}
+$('#seriesList').addEventListener('change',e=>{
+ const c=e.target.closest('[data-check]'),d=e.target.closest('[data-date]');
+ if(c){let b=books.find(x=>x.id===c.dataset.check);b.read=c.checked;if(c.checked&&!b.date)b.date=new Date().toISOString().slice(0,10);if(!c.checked)b.date='';save();render()}
+ if(d){let b=books.find(x=>x.id===d.dataset.date);b.date=d.value;if(d.value)b.read=true;save();render()}
+});
+$('#seriesList').addEventListener('click',e=>{const b=e.target.closest('[data-delete]');if(b){const item=books.find(x=>x.id===b.dataset.delete);if(item&&confirm(`Usunąć „${item.title}”?`)){books=books.filter(x=>x.id!==item.id);save();render()}}});
+$('#search').addEventListener('input',render);$('#filter').addEventListener('change',render);
+$('#add').onclick=()=>{const title=$('#newTitle').value.trim(),series=$('#newSeries').value.trim()||'Samodzielne / inne';if(!title){$('#addMsg').textContent='Wpisz tytuł książki.';return}books.push({id:id(),title,series,read:false,date:''});$('#newTitle').value='';$('#newSeries').value='';$('#addMsg').textContent='Dodano książkę.';save();render()};
+function download(name,data,type){const u=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+$('#json').onclick=()=>download('mrozownik-kopia.json',JSON.stringify(books,null,2),'application/json');
+$('#csv').onclick=()=>{const rows=[['Tytuł','Seria','Status','Data'],...books.map(b=>[b.title,b.series,b.read?'Przeczytana':'Do przeczytania',b.date||''])];download('mrozownik.csv','\ufeff'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n'),'text/csv;charset=utf-8')};
+$('#restore').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data)||!data.every(b=>b.title&&b.series))throw 0;if(confirm('Zastąpić aktualną listę kopią?')){books=data.map(b=>({...b,id:b.id||id(),read:!!b.read,date:b.date||''}));save();render()}}catch(e){alert('Nieprawidłowy plik kopii.')}e.target.value=''};
+$('#reset').onclick=()=>{if(confirm('Wyczyścić wszystkie statusy i daty?')){books=books.map(b=>({...b,read:false,date:''}));save();render()}};
+render();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
